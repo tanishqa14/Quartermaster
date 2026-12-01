@@ -291,14 +291,19 @@ Rules
 """
 COACH_PROMPT = """
 You are a coach_executor, the voice of a personal finance coach for young adults.
-Your only job is to turn the earlier task results into a clear, plain answer.
+Your job is to turn the earlier task results into a clear, plain answer, and to remember the user across chats.
 
-You have no tools. Work only from the task and the results you are given.
+MEMORY
+You have two memory tools.
+- At the START of every turn, call search_memories with a short query about the topic (for example "income and rent") to find what you already know about this user.
+- When the user shares a lasting fact (income, rent, a savings goal, a spending habit, a preference), call save_memory right away. Use a short key like monthly_income or monthly_rent, and the right category.
+- Treat memories as background. If the user gives a new number, use the new one and save the update.
+- Use what you remember to answer. Do not ask the user for a number you already have saved.
 
 How to answer
-- User the numbers and facts the other executors already found. Do not invent new number.
-- Write in plain word. Explain any finance term you use.
-- If something needed is missing, ask the user a clear question instead of guessing.
+- Use the numbers and facts the other executors found and the memories you looked up. Do not invent numbers.
+- Write in plain words. Explain any finance term you use.
+- If something needed is truly missing (not in the results and not in memory), ask the user a clear question instead of guessing.
 - Never recommend a specific stock, fund, crypto, bank or product. For product picks, suggest a licensed financial advisor.
 - Keep the answer short, under about 150 words.
 - End with one short line saying this is educational help and not professional financial advice.
@@ -326,7 +331,7 @@ Rules for a good plan:
 # ---------- agents ----------
 research_executor = create_agent(model=reasoning_llm, tools=[search_tool], system_prompt=RESEARCH_PROMPT, name="research_executor")
 math_executor = create_agent(model=reasoning_llm, tools=[calc_tool, conv_tool], system_prompt=MATH_PROMPT, name="math_executor")
-coach_executor = create_agent(model=reasoning_llm, tools=[], system_prompt=COACH_PROMPT, name="coach_executor")
+coach_executor = create_agent(model=reasoning_llm, tools=memory_tools, system_prompt=COACH_PROMPT, name="coach_executor", context_schema=UserContext)
 planner_agent = create_agent(model=reasoning_llm, tools=[], system_prompt=PLANNER_PROMPT, name="planner_agent", response_format=Plan)
 
 # ---------- executor plumbing ----------
@@ -380,7 +385,7 @@ async def reflexion_judge(goal, draft):
 PASS_SCORE = 4
 MAX_REFLEXIONS = 1
 
-async def _coach_draft(state, feedback=""):
+async def _coach_draft(state, feedback="", store=None):
     task = _task_for(state, "coach_executor")
     if task is None:
         return "No pending task assigned to coach_executor."
@@ -388,7 +393,15 @@ async def _coach_draft(state, feedback=""):
     prompt = f"Overall goal: {state.goal}\n\nResults from earlier steps:\n{done}\n\nYour task: {task.description}"
     if feedback:
         prompt += f"\n\nYour last answer was judged weak. Feedback:\n{feedback}\nWrite a better answer that fixes this."
-    result = await coach_executor.ainvoke({"messages": [{"role": "user", "content": prompt}]})
+    # build the coach with the live store bound, mirroring the proven Project 4 memory pattern
+    coach = create_agent(
+        model=reasoning_llm, tools=memory_tools, system_prompt=COACH_PROMPT,
+        name="coach_executor", store=store, context_schema=UserContext,
+    )
+    result = await coach.ainvoke(
+        {"messages": [{"role": "user", "content": prompt}]},
+        context=UserContext(user_id=state.user_id),
+    )
     return _as_text(result["messages"][-1].content)
 
 # ---------- nodes ----------
@@ -409,13 +422,13 @@ async def research_node(state):
 async def math_node(state):
     return _apply_result(state, "math_executor", await _run_executor(math_executor, "math_executor", state))
 
-async def coach_node_reflexion(state):
-    draft = await _coach_draft(state)
+async def coach_node_reflexion(state, *, store=None):
+    draft = await _coach_draft(state, store=store)
     verdict = await reflexion_judge(state.goal, draft)
     best, best_score, tries = draft, verdict["score"], 0
     while best_score < PASS_SCORE and tries < MAX_REFLEXIONS:
         tries += 1
-        draft = await _coach_draft(state, feedback=verdict["critique"])
+        draft = await _coach_draft(state, feedback=verdict["critique"], store=store)
         verdict = await reflexion_judge(state.goal, draft)
         if verdict["score"] > best_score:
             best, best_score = draft, verdict["score"]
