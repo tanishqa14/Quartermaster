@@ -461,9 +461,10 @@ async def run_quartermaster(goal, user_id, thread_id):
     return state["final_output"]
 
 # ---------- Gradio UI ----------
-# serve the transparent logo as a static file
-gr.set_static_paths(paths=["."])
-LOGO_SRC = "/file=logo.png"
+# embed the small transparent logo as base64 so it renders on any host (no static route needed)
+import base64 as _b64
+with open("logo_small.png", "rb") as _lf:
+    LOGO_SRC = "data:image/png;base64," + _b64.b64encode(_lf.read()).decode()
 
 async def respond(message, history, user_name):
     """Run one turn through the real multi-agent system and append to the chat history."""
@@ -562,4 +563,4 @@ with gr.Blocks(title="Quartermaster - Personal Finance Coach", theme=quartermast
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 7860))
-    demo.launch(server_name="0.0.0.0", server_port=port, allowed_paths=["."], show_api=False)
+    demo.launch(server_name="0.0.0.0", server_port=port, show_api=False)
