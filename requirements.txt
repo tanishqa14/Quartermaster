@@ -1,0 +1,10 @@
+gradio
+langchain
+langchain-google-genai
+langgraph
+langgraph-checkpoint-sqlite
+langgraph-checkpoint-postgres
+psycopg[binary,pool]
+ddgs
+requests
+pydantic

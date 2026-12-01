@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: quartermaster
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
+    envVars:
+      - key: GEMINI_KEY
+        sync: false
+      - key: POSTGRES_URL
+        sync: false
