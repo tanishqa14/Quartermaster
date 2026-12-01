@@ -15,6 +15,19 @@ from typing import Optional, Literal
 from dataclasses import dataclass
 
 import requests
+
+# guard against a gradio_client schema bug on some version combinations
+import gradio_client.utils as _gcu
+_orig_j2p = _gcu._json_schema_to_python_type
+def _safe_j2p(schema, defs=None):
+    if not isinstance(schema, dict):
+        return "Any"
+    try:
+        return _orig_j2p(schema, defs)
+    except Exception:
+        return "Any"
+_gcu._json_schema_to_python_type = _safe_j2p
+
 import gradio as gr
 from ddgs import DDGS
 from pydantic import BaseModel, Field
@@ -448,23 +461,105 @@ async def run_quartermaster(goal, user_id, thread_id):
     return state["final_output"]
 
 # ---------- Gradio UI ----------
+# serve the transparent logo as a static file
+gr.set_static_paths(paths=["."])
+LOGO_SRC = "/file=logo.png"
+
 async def respond(message, history, user_name):
+    """Run one turn through the real multi-agent system and append to the chat history."""
+    history = history or []
+    if not message or not message.strip():
+        return history, ""
     uid = (user_name or "guest").strip().lower().replace(" ", "_") or "guest"
     thread = f"{uid}-chat"
     try:
         answer = await run_quartermaster(message, user_id=uid, thread_id=thread)
     except Exception as e:
         answer = f"Something went wrong: {type(e).__name__}: {e}"
-    return answer
+    history = history + [{"role": "user", "content": message},
+                         {"role": "assistant", "content": answer}]
+    return history, ""
 
-with gr.Blocks(title="Quartermaster - Personal Finance Coach") as demo:
-    gr.Markdown("# Quartermaster\nA personal finance coach for young adults. Ask about budgeting, saving, currency, or general money questions. It remembers facts you share.")
-    name_box = gr.Textbox(label="Your name (used to keep your memory separate)", value="guest")
-    try:
-        gr.ChatInterface(fn=respond, additional_inputs=[name_box], type="messages")
-    except TypeError:
-        gr.ChatInterface(fn=respond, additional_inputs=[name_box])
+NAVY = "#0a1420"
+TEAL = "#4a8a99"
+OFFWHITE = "#eaf2f0"
+
+quartermaster_theme = gr.themes.Soft(
+    primary_hue="teal", secondary_hue="cyan", neutral_hue="slate",
+    font=[gr.themes.GoogleFont("Fraunces"), "serif"],
+).set(
+    block_background_fill="rgba(255,255,255,0.0)",
+    block_border_width="0px", block_radius="16px",
+    input_background_fill="rgba(255,255,255,0.05)",
+    body_text_color=OFFWHITE,
+    button_primary_background_fill=TEAL,
+    button_primary_background_fill_hover="#3c7482",
+    button_primary_text_color="#ffffff",
+)
+
+custom_css = """
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500&display=swap');
+.gradio-container, body, gradio-app {
+  background-color: __NAVY__ !important;
+  background-image: none !important;
+  color: __OFF__ !important;
+}
+.gradio-container{width:900px!important;max-width:900px!important;margin:0 auto!important;padding:30px 24px 24px!important;}
+.gradio-container, .gradio-container *{font-family:'Fraunces', serif !important;}
+.gradio-container label > span{padding-left:0!important;margin-left:0!important;}
+.gradio-container .info, .gradio-container [data-testid="block-info"]{
+  padding-left:0!important;margin-left:0!important;font-style:italic;color:#8aa2b0!important;
+}
+#hero{text-align:center;margin-bottom:18px;}
+#hero .row{display:flex;align-items:center;justify-content:center;gap:4px;}
+#hero img{width:88px;height:88px;object-fit:contain;display:block;background:transparent;border:none;border-radius:0;box-shadow:none;}
+#hero h1{
+  font-family:'Fraunces', serif !important;
+  font-size:3rem;font-weight:700;margin:0;letter-spacing:0.5px;
+  background:linear-gradient(180deg,#eaf2f0 0%,#a8d8ce 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  text-shadow:0 2px 0 rgba(74,138,153,0.25), 0 6px 18px rgba(0,0,0,0.5);
+  filter:drop-shadow(0 3px 6px rgba(0,0,0,0.45));
+}
+#hero .tag{display:block;margin:8px auto 0;color:#9fb6c4;font-size:0.95rem;font-style:italic;font-family:'Fraunces', serif;letter-spacing:0.2px;}
+.block, .form, .gr-box, .gr-group, .gr-panel{background:transparent!important;border:none!important;box-shadow:none!important;}
+label span{color:#9fb6c4!important;background:transparent!important;font-weight:500!important;}
+textarea, input[type=text]{background:rgba(255,255,255,0.04)!important;color:__OFF__!important;border:1px solid rgba(168,216,206,0.22)!important;border-radius:12px!important;}
+textarea::placeholder, input::placeholder{color:#7f99a8!important;}
+#qm-chatbot, #qm-chatbot > div, #qm-chatbot .bubble-wrap{background:transparent!important;}
+#qm-chatbot{border:1px solid rgba(168,216,206,0.22)!important;border-radius:16px!important;background:#13233a!important;box-shadow:0 6px 20px rgba(0,0,0,0.4)!important;}
+div[data-testid="user"], .message.user{background:__TEAL__!important;color:#fff!important;border-radius:16px 16px 4px 16px!important;border:none!important;}
+div[data-testid="bot"], .message.bot{background:rgba(255,255,255,0.06)!important;border:1px solid rgba(168,216,206,0.18)!important;border-radius:16px 16px 16px 4px!important;color:__OFF__!important;}
+div[data-testid="user"] *{color:#fff!important;}
+div[data-testid="bot"] *{color:__OFF__!important;}
+#qm-send{min-width:46px!important;width:46px!important;height:46px!important;border-radius:50%!important;padding:0!important;font-size:1.2rem!important;display:flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;align-self:center!important;}
+footer{display:none!important;}
+""".replace("__NAVY__", NAVY).replace("__OFF__", OFFWHITE).replace("__TEAL__", TEAL)
+
+with gr.Blocks(title="Quartermaster - Personal Finance Coach", theme=quartermaster_theme, css=custom_css) as demo:
+    gr.HTML(
+        f"""
+        <div id="hero">
+          <div class="row">
+            <img src="{LOGO_SRC}" alt="Quartermaster logo" />
+            <h1>Quartermaster</h1>
+          </div>
+          <span class="tag">A personal finance coach for young adults.</span>
+        </div>
+        """
+    )
+    name_box = gr.Textbox(label="Your name", info="(Used to keep your saved memory separate from other users.)",
+                          value="", placeholder="Jungkook", lines=1, max_lines=1)
+    chatbot = gr.Chatbot(height=330, type="messages", show_label=False, bubble_full_width=False, elem_id="qm-chatbot")
+    with gr.Row():
+        msg = gr.Textbox(placeholder="Can I save 500 dollars in 3 months?", show_label=False, scale=8, lines=1, max_lines=3)
+        send = gr.Button("➤", variant="primary", scale=0, elem_id="qm-send")
+    with gr.Row():
+        clear = gr.Button("Clear")
+    send.click(respond, [msg, chatbot, name_box], [chatbot, msg])
+    msg.submit(respond, [msg, chatbot, name_box], [chatbot, msg])
+    clear.click(lambda: ([], ""), None, [chatbot, msg])
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 7860))
-    demo.launch(server_name="0.0.0.0", server_port=port)
+    demo.launch(server_name="0.0.0.0", server_port=port, allowed_paths=["."], show_api=False)
