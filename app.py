@@ -460,9 +460,11 @@ async def respond(message, history, user_name):
 with gr.Blocks(title="Quartermaster - Personal Finance Coach") as demo:
     gr.Markdown("# Quartermaster\nA personal finance coach for young adults. Ask about budgeting, saving, currency, or general money questions. It remembers facts you share.")
     name_box = gr.Textbox(label="Your name (used to keep your memory separate)", value="guest")
-    gr.ChatInterface(fn=respond, additional_inputs=[name_box], type="messages")
+    try:
+        gr.ChatInterface(fn=respond, additional_inputs=[name_box], type="messages")
+    except TypeError:
+        gr.ChatInterface(fn=respond, additional_inputs=[name_box])
 
 if __name__ == "__main__":
-    # Render provides the port in the PORT env var. Bind to 0.0.0.0 so it is reachable.
     port = int(os.environ.get("PORT", 7860))
     demo.launch(server_name="0.0.0.0", server_port=port)

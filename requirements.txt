@@ -1,4 +1,4 @@
-gradio
+gradio>=4.44,<6
 langchain
 langchain-google-genai
 langgraph
