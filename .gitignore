@@ -1,0 +1,6 @@
+# never commit secrets or local db files
+.env
+*.sqlite
+*.sqlite-*
+__pycache__/
+*.pyc
