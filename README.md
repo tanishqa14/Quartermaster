@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="logo2.jpg" alt="Quartermaster logo" width="200"/>
+
 # Quartermaster
 
 ### Your Personal Finance Coach for Young Adults
@@ -8,9 +10,6 @@
 [![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![LangGraph](https://img.shields.io/badge/Built%20with-LangGraph-1C3C3C?style=for-the-badge)](https://www.langchain.com/langgraph)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
-
-
-<img src="logo2.jpg" alt="Quartermaster logo" width="400"/>
 
 </div>
 
