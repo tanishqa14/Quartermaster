@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="logo.png" alt="Quartermaster logo" width="140"/>
-
 # Quartermaster
 
 ### Your Personal Finance Coach for Young Adults
@@ -11,8 +9,10 @@
 [![LangGraph](https://img.shields.io/badge/Built%20with-LangGraph-1C3C3C?style=for-the-badge)](https://www.langchain.com/langgraph)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 
-</div>
 
+<img src="logo.png" alt="Quartermaster logo" width="130"/>
+
+</div>
 ---
 
 ## ✨ About The Project
