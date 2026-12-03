@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src="logo2.jpg" alt="Quartermaster logo" width="200"/>
-
-# Quartermaster
+<img src="logo_render.png" alt="Quartermaster logo" width="500"/>
 
 ### Your Personal Finance Coach for Young Adults
 
