@@ -10,9 +10,10 @@
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 
 
-<img src="logo.png" alt="Quartermaster logo" width="130"/>
+<img src="logo2.jpg" alt="Quartermaster logo" width="500"/>
 
 </div>
+
 ---
 
 ## ✨ About The Project
